@@ -1,8 +1,11 @@
 #include "../include/raylib.h"
 
-int main(void){
+#define SCREEN_WIDTH 800
+#define SCREEN_HEIGHT 450
 
-    InitWindow(800, 450, "Before the Sound");
+int main(void){
+ 
+    InitWindow(SCREEN_WIDTH, SCREEN_HEIGHT, "Before the Sound");
     SetTargetFPS(60);
 
     while (!WindowShouldClose()){
@@ -10,7 +13,7 @@ int main(void){
             ClearBackground((Color){20, 25, 35, 255});
         EndDrawing();
     }
-    
+
     CloseWindow();
     return 0;
 }
