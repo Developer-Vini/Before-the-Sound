@@ -1,5 +1,7 @@
 #include "../include/raylib.h"
 
+#include <math.h>
+
 #define SCREEN_WIDTH 800
 #define SCREEN_HEIGHT 450
 #define FLOOR 350
@@ -7,13 +9,44 @@
 #define PLAYER_X 100
 #define BPM 120.0f
 #define SPEED 400.0f
+
+#define DELAY 0.0f
+
+Sound CreateClick(void){
+    static short samples[2205];
+
+    for(int i = 0; i < 2205; i++){
+        float volume = 1.0f - i / 2205.0f;
+        samples[i] = (short)(sinf(2 * PI * 1000 * i / 44100.0f) * 12000 * volume);
+    }
+
+    Wave wave = { 2205, 44100, 16, 1, samples};
+
+    return LoadSoundFromWave(wave);
+}
+
 int main(void){
  
     InitWindow(SCREEN_WIDTH, SCREEN_HEIGHT, "Before the Sound");
     SetTargetFPS(60);
+    InitAudioDevice();
+    Sound click = CreateClick();
+
+    bool haveMusic = FileExists("");
+
+    Music music = {0};
+
+    if(haveMusic){
+        music = LoadMusicStream("");
+        music.looping = false;
+        PlayMusicStream(music);
+    }
 
     const float beatDuration = 60.0f / BPM;
     const float midJump = 0.2f;
+
+    int lastBeat = -1;
+    float clock = 0;
 
     const int phase[] = {
         4, 6, 8, 10, 11, 12, 14, 16, 17, 18, 20
@@ -30,7 +63,35 @@ int main(void){
     while (!WindowShouldClose()){
 
         float deltaTime = GetFrameTime();
-        time += deltaTime;
+        clock += deltaTime;
+
+
+        if(haveMusic){
+            UpdateMusicStream(music);
+
+            float playing = GetMusicTimePlayed(music);
+            if(IsMusicStreamPlaying(music) && fabsf(playing - clock) > 0.05f){
+                clock = playing;
+            }
+        }
+
+        if(IsKeyPressed(KEY_F)){
+            clock = 0;
+            lastBeat = -1;
+            if(haveMusic){
+                StopMusicStream(music);
+                PlayMusicStream(music);
+            }
+        }
+
+        time = clock - DELAY;
+
+        int beat = (int)(time / beatDuration);
+
+        if(!haveMusic && time >= 0 && beat > lastBeat){
+            PlaySound(click);
+            lastBeat = beat;
+        }
 
         if(IsKeyPressed(KEY_SPACE) && onFloor){
             speedY = forceJump;
@@ -71,6 +132,10 @@ int main(void){
         
         EndDrawing();
     }
+
+    if(haveMusic) UnloadMusicStream(music);
+    UnloadSound(click);
+    CloseAudioDevice();
 
     CloseWindow();
     return 0;
