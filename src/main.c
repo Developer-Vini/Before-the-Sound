@@ -58,15 +58,30 @@ int main(void){
     float time = 0;
     float dead = false;
 
+
+    float lenght = GetMusicTimeLength(music);
+    float lastPlayed = 0;
+    int loops = 0;
+
     while (!WindowShouldClose()){
 
         float deltaTime = GetFrameTime();
         UpdateMusicStream(music);
 
+        float played = GetMusicTimePlayed(music);
+        if(played < lastPlayed - 1.0f){
+            loops++;
+        }
+        lastPlayed = played;
+
+        time = loops * lenght + played;
+
         if(dead && IsKeyPressed(KEY_F)){
             dead = false;
             time = 0;
             speedY = 0;
+            loops = 0;
+            lastPlayed = 0;
             y = FLOOR - SIZE;
             onFloor = true;
             ResetObstacles(obstacles);
@@ -103,7 +118,7 @@ int main(void){
             Rectangle player = { PLAYER_X, y, SIZE, SIZE};
 
             for(int i = 0; i < TOTAL; i++){
-                float x = PLAYER_X + (SIZE - 20) / 2.0f + (obstacles[i] + beatDuration - time) * SPEED;
+                float x = PLAYER_X + (SIZE - 20) / 2.0f + (obstacles[i] * beatDuration - time) * SPEED;
                 
                 if(x < -20){
                     int last = 0;
