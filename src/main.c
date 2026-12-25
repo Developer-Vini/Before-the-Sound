@@ -12,6 +12,12 @@
 #define TOTAL 6
 #define DELAY 0.0f
 
+#define SONGS 3
+#define SONG_TIME 30.0f
+
+const char *files[SONGS] = {"assets/music.wav", "assets/music2.wav", "assets/music3.wav"};
+const float bpms[SONGS] = { 120.0f, 100.0f, 130.0f};
+
 Sound CreateClick(void){
     static short samples[2205];
 
@@ -25,8 +31,8 @@ Sound CreateClick(void){
     return LoadSoundFromWave(wave);
 }
 
-void ResetObstacles(int beats[]){
-    int beat = 4;
+void ResetObstacles(float beats[]){
+    float beat = 4;
 
     for(int i = 0; i < TOTAL; i++){
         beats[i] = beat;
@@ -40,16 +46,20 @@ int main(void){
     InitAudioDevice();
     Sound click = CreateClick();
 
-    bool haveMusic = FileExists("assets/music.wav");
+    // bool haveMusic = FileExists("assets/music.wav");
 
-    Music music = LoadMusicStream("assets/music.wav");
+
+    int song = 0;
+    float songTimer = 0;
+    Music music = LoadMusicStream(files[song]);
+    // Music music = LoadMusicStream("assets/music.wav");
     music.looping = true;
     PlayMusicStream(music);
 
-    const float beatDuration = 60.0f / BPM;
+    float beatDuration = 60.0f / bpms[song];
     const float midJump = 0.2f;
     float speedY = 0;
-    int obstacles[TOTAL];
+    float obstacles[TOTAL];
     ResetObstacles(obstacles);
     const float gravity = 2500;
     const float forceJump = -500;
@@ -57,7 +67,6 @@ int main(void){
     float y = FLOOR - SIZE;
     float time = 0;
     float dead = false;
-
 
     float lenght = GetMusicTimeLength(music);
     float lastPlayed = 0;
@@ -67,6 +76,23 @@ int main(void){
 
         float deltaTime = GetFrameTime();
         UpdateMusicStream(music);
+
+        if(!dead) songTimer += deltaTime;
+
+        if(songTimer >= SONG_TIME){
+            songTimer = 0;
+            song = (song + 1) % SONGS;
+
+            UnloadMusicStream(music);
+            music = LoadMusicStream(files[song]);
+            music.looping = true;
+            PlayMusicStream(music);
+            lenght = GetMusicTimeLength(music);
+            lastPlayed = 0;
+            beatDuration = 60.0f / bpms[song];
+            loops = 0;
+            ResetObstacles(obstacles);
+        }
 
         float played = GetMusicTimePlayed(music);
         if(played < lastPlayed - 1.0f){
@@ -82,6 +108,7 @@ int main(void){
             speedY = 0;
             loops = 0;
             lastPlayed = 0;
+            songTimer = 0;
             y = FLOOR - SIZE;
             onFloor = true;
             ResetObstacles(obstacles);
@@ -90,7 +117,6 @@ int main(void){
 
         
         if(!dead){
-            time += deltaTime;
             if(IsKeyPressed(KEY_SPACE) && onFloor){
                 speedY = forceJump;
                 onFloor = false;
@@ -118,10 +144,10 @@ int main(void){
             Rectangle player = { PLAYER_X, y, SIZE, SIZE};
 
             for(int i = 0; i < TOTAL; i++){
-                float x = PLAYER_X + (SIZE - 20) / 2.0f + (obstacles[i] * beatDuration - time) * SPEED;
+                float x = PLAYER_X + (SIZE - 20) / 2.0f + (obstacles[i] * beatDuration + midJump - time) * SPEED;
                 
                 if(x < -20){
-                    int last = 0;
+                    float last = 0;
                     for(int j = 0; j < TOTAL; j++){
                         if(obstacles[j] > last) last = obstacles[j];
                     }
@@ -151,7 +177,7 @@ int main(void){
         EndDrawing();
     }
 
-    if(haveMusic) UnloadMusicStream(music);
+    UnloadMusicStream(music);
     UnloadSound(click);
     CloseAudioDevice();
 
