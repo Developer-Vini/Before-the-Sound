@@ -8,8 +8,8 @@
 #define SIZE 40
 #define PLAYER_X 100
 #define BPM 120.0f
-#define SPEED 400.0f
-
+#define SPEED 800.0f
+#define TOTAL 6
 #define DELAY 0.0f
 
 Sound CreateClick(void){
@@ -25,6 +25,14 @@ Sound CreateClick(void){
     return LoadSoundFromWave(wave);
 }
 
+void ResetObstacles(int beats[]){
+    int beat = 4;
+
+    for(int i = 0; i < TOTAL; i++){
+        beats[i] = beat;
+        beat += GetRandomValue(3, 5) * 0.25f;
+    }
+}
 int main(void){
  
     InitWindow(SCREEN_WIDTH, SCREEN_HEIGHT, "Before the Sound");
@@ -32,81 +40,57 @@ int main(void){
     InitAudioDevice();
     Sound click = CreateClick();
 
-    bool haveMusic = FileExists("");
+    bool haveMusic = FileExists("assets/music.wav");
 
-    Music music = {0};
-
-    if(haveMusic){
-        music = LoadMusicStream("");
-        music.looping = false;
-        PlayMusicStream(music);
-    }
+    Music music = LoadMusicStream("assets/music.wav");
+    music.looping = true;
+    PlayMusicStream(music);
 
     const float beatDuration = 60.0f / BPM;
     const float midJump = 0.2f;
-
-    int lastBeat = -1;
-    float clock = 0;
-
-    const int phase[] = {
-        4, 6, 8, 10, 11, 12, 14, 16, 17, 18, 20
-    };
-    const int total = sizeof(phase) / sizeof(phase[0]);
-
     float speedY = 0;
+    int obstacles[TOTAL];
+    ResetObstacles(obstacles);
     const float gravity = 2500;
     const float forceJump = -500;
     bool onFloor = true;
     float y = FLOOR - SIZE;
     float time = 0;
+    float dead = false;
 
     while (!WindowShouldClose()){
 
         float deltaTime = GetFrameTime();
-        clock += deltaTime;
+        UpdateMusicStream(music);
 
+        if(dead && IsKeyPressed(KEY_F)){
+            dead = false;
+            time = 0;
+            speedY = 0;
+            y = FLOOR - SIZE;
+            onFloor = true;
+            ResetObstacles(obstacles);
+            PlayMusicStream(music);
+        }
 
-        if(haveMusic){
-            UpdateMusicStream(music);
-
-            float playing = GetMusicTimePlayed(music);
-            if(IsMusicStreamPlaying(music) && fabsf(playing - clock) > 0.05f){
-                clock = playing;
+        
+        if(!dead){
+            time += deltaTime;
+            if(IsKeyPressed(KEY_SPACE) && onFloor){
+                speedY = forceJump;
+                onFloor = false;
             }
-        }
-
-        if(IsKeyPressed(KEY_F)){
-            clock = 0;
-            lastBeat = -1;
-            if(haveMusic){
-                StopMusicStream(music);
-                PlayMusicStream(music);
+            speedY += gravity * deltaTime;
+            y += speedY * deltaTime;
+            if(y >= FLOOR - SIZE){
+                y = FLOOR - SIZE;
+                speedY = 0;
+                onFloor = true;
             }
-        }
-
-        time = clock - DELAY;
-
-        int beat = (int)(time / beatDuration);
-
-        if(!haveMusic && time >= 0 && beat > lastBeat){
-            PlaySound(click);
-            lastBeat = beat;
-        }
-
-        if(IsKeyPressed(KEY_SPACE) && onFloor){
-            speedY = forceJump;
-            onFloor = false;
         }
         
-        speedY += gravity * deltaTime;
-        y += speedY * deltaTime;
 
-        if(y >= FLOOR - SIZE){
-            y = FLOOR - SIZE;
-            speedY = 0;
-            onFloor = true;
-        }
-
+        
         float position = time / beatDuration;
         float fraction = position - (int)position;
 
@@ -114,21 +98,40 @@ int main(void){
             ClearBackground((Color){20, 25, 35, 255});
 
             Color colorFloor = (fraction < 0.2f) ? PURPLE : BLACK;
-
             DrawRectangle(0, FLOOR, SCREEN_WIDTH, SCREEN_HEIGHT - FLOOR, colorFloor);
 
-            for(int i = 0; i < total; i++){
-                float timeBeat = phase[i] * beatDuration;
+            Rectangle player = { PLAYER_X, y, SIZE, SIZE};
 
-                float x = PLAYER_X + (SIZE - 20) / 2.0f + (timeBeat + midJump - time) * SPEED;
+            for(int i = 0; i < TOTAL; i++){
+                float x = PLAYER_X + (SIZE - 20) / 2.0f + (obstacles[i] + beatDuration - time) * SPEED;
                 
-                if(x > -20 && x < SCREEN_WIDTH){
-                    DrawRectangle((int)x, FLOOR - 20, 20, 20, ORANGE);
+                if(x < -20){
+                    int last = 0;
+                    for(int j = 0; j < TOTAL; j++){
+                        if(obstacles[j] > last) last = obstacles[j];
+                    }
+
+                    obstacles[i] = last + GetRandomValue(2, 5) * 0.5f;
+                    continue;
                 }
+
+                Rectangle obstacles = { x, FLOOR - 20, 20, 20};
+
+                if(!dead && CheckCollisionRecs(player, obstacles)){
+                    dead = true;
+                    StopMusicStream(music);
+                }
+
+                if(x < SCREEN_WIDTH) DrawRectangleRec(obstacles, ORANGE);
 
             }
 
-            DrawRectangle(PLAYER_X, (int)y, SIZE, SIZE, SKYBLUE);
+            // DrawRectangle(PLAYER_X, (int)y, SIZE, SIZE, SKYBLUE);
+            DrawRectangleRec(player, SKYBLUE);
+
+            if(dead){
+                DrawText("u lose, press [F] to re", 250, 180, 25, WHITE);
+            }
         
         EndDrawing();
     }
